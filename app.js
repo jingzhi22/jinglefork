@@ -145,6 +145,28 @@ async function saveDish(accountName, dish) {
   if (!res.ok) throw new Error(`Failed to save dish (${res.status})`);
 }
 
+async function deleteDish(accountName, dishId) {
+  const rows = await fetchAllRows();
+  const header = rows[0].map((h) => h.trim().toLowerCase());
+  const idxAccount = header.indexOf('account_name');
+  const idxDishId = header.indexOf('dish_id');
+
+  const newRows = [rows[0]];
+  for (let i = 1; i < rows.length; i++) {
+    if (rows[i][idxAccount] === accountName && rows[i][idxDishId] === dishId) continue;
+    newRows.push(rows[i]);
+  }
+
+  const body = stringifyCSV(newRows);
+
+  const res = await fetch(CSV_URL, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'text/csv' },
+    body,
+  });
+  if (!res.ok) throw new Error(`Failed to delete dish (${res.status})`);
+}
+
 function makeDishId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -181,6 +203,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const detailPhotoBtn = document.getElementById('detail-photo-btn');
   const detailName = document.getElementById('detail-name');
   const detailRecipe = document.getElementById('detail-recipe');
+  const detailEditBtn = document.getElementById('detail-edit-btn');
+  const detailDeleteBtn = document.getElementById('detail-delete-btn');
+
+  const addModalTitle = document.getElementById('add-modal-title');
 
   const introModal = document.getElementById('intro-modal');
   const introClose = document.getElementById('intro-close');
@@ -245,6 +271,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let dishes = [];
   let addIconDataUrl = '';
   let detailDish = null;
+  let editingDish = null;
 
   function openDetail(dish) {
     detailDish = dish;
@@ -258,6 +285,26 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function closeDetail() { detailModal.classList.add('hidden'); }
+
+  function openAddModal(dish) {
+    editingDish = dish || null;
+    addForm.reset();
+    addStatus.textContent = '';
+    addStatus.className = 'status-msg';
+    addIconDataUrl = dish ? (dish.icon || '') : '';
+    addIconPreview.innerHTML = '';
+    if (dish) {
+      addModalTitle.textContent = 'Edit dish';
+      saveDishBtn.textContent = 'Save Changes';
+      document.getElementById('dish-name').value = dish.name;
+      document.getElementById('dish-recipe').value = dish.recipe || '';
+      if (dish.icon) addIconPreview.appendChild(makeDishIconEl({ name: '', icon: dish.icon }));
+    } else {
+      addModalTitle.textContent = 'What do you want to cook?';
+      saveDishBtn.textContent = 'Save Dish';
+    }
+    addModal.classList.remove('hidden');
+  }
 
   function renderList() {
     dishListEl.innerHTML = '';
@@ -308,14 +355,7 @@ document.addEventListener('DOMContentLoaded', () => {
   listClose.addEventListener('click', () => listPanel.classList.add('hidden'));
 
   // add dish modal
-  cookBtn.addEventListener('click', () => {
-    addForm.reset();
-    addStatus.textContent = '';
-    addStatus.className = 'status-msg';
-    addIconDataUrl = '';
-    addIconPreview.innerHTML = '';
-    addModal.classList.remove('hidden');
-  });
+  cookBtn.addEventListener('click', () => openAddModal());
   addClose.addEventListener('click', () => addModal.classList.add('hidden'));
   addModal.addEventListener('click', (e) => { if (e.target === addModal) addModal.classList.add('hidden'); });
 
@@ -343,6 +383,41 @@ document.addEventListener('DOMContentLoaded', () => {
     addStatus.textContent = 'Saving…';
     addStatus.className = 'status-msg';
 
+    if (editingDish) {
+      const dish = editingDish;
+      const prevName = dish.name;
+      const prevRecipe = dish.recipe;
+      const prevIcon = dish.icon;
+      dish.name = name;
+      dish.recipe = recipe;
+      dish.icon = addIconDataUrl;
+
+      detailIcon.innerHTML = '';
+      detailIcon.appendChild(makeDishIconEl(dish));
+      detailName.textContent = dish.name;
+      detailRecipe.textContent = dish.recipe.trim() ? dish.recipe : 'No recipe written yet.';
+      board.updateDishLabel(dish);
+      board.updateDishIcon(dish);
+      renderList();
+
+      try {
+        await trackSave(saveDish(accountName, dish));
+        addStatus.textContent = 'Saved!';
+        addStatus.className = 'status-msg ok';
+        setTimeout(() => { addModal.classList.add('hidden'); }, 500);
+      } catch (err) {
+        console.error(err);
+        dish.name = prevName;
+        dish.recipe = prevRecipe;
+        dish.icon = prevIcon;
+        addStatus.textContent = `Couldn't save: ${err.message}`;
+        addStatus.className = 'status-msg error';
+      } finally {
+        saveDishBtn.disabled = false;
+      }
+      return;
+    }
+
     const dish = { id: makeDishId(), name, recipe, created_at: new Date().toISOString(), icon: addIconDataUrl };
 
     // optimistic UI: show it floating immediately
@@ -365,6 +440,32 @@ document.addEventListener('DOMContentLoaded', () => {
   // detail modal
   detailClose.addEventListener('click', closeDetail);
   detailModal.addEventListener('click', (e) => { if (e.target === detailModal) closeDetail(); });
+
+  detailEditBtn.addEventListener('click', () => {
+    if (!detailDish) return;
+    closeDetail();
+    openAddModal(detailDish);
+  });
+
+  detailDeleteBtn.addEventListener('click', async () => {
+    if (!detailDish) return;
+    if (!confirm(`Delete "${detailDish.name}"? This can't be undone.`)) return;
+
+    const dish = detailDish;
+    detailDeleteBtn.disabled = true;
+    try {
+      await trackSave(deleteDish(accountName, dish.id));
+      dishes = dishes.filter((d) => d.id !== dish.id);
+      board.removeDish(dish.id);
+      renderList();
+      closeDetail();
+    } catch (err) {
+      console.error(err);
+      alert(`Couldn't delete: ${err.message}`);
+    } finally {
+      detailDeleteBtn.disabled = false;
+    }
+  });
 
   detailPhotoBtn.addEventListener('click', () => detailPhotoInput.click());
   detailPhotoInput.addEventListener('change', async () => {

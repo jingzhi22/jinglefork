@@ -382,6 +382,14 @@ html, body {
   cursor: pointer;
   padding: 4px;
 }
+.detail-actions {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 4px;
+}
+.detail-actions .text-link-btn { margin: 0; }
+.text-link-btn.danger { color: #b33a2e; }
 .visually-hidden {
   position: absolute;
   width: 1px;

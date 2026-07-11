@@ -40,7 +40,7 @@
   <div id="add-modal" class="modal hidden">
     <div class="modal-box">
       <button class="modal-close" id="add-close" aria-label="Close">✕</button>
-      <h2>What do you want to cook?</h2>
+      <h2 id="add-modal-title">What do you want to cook?</h2>
       <form id="add-form">
         <label for="dish-name">Dish name</label>
         <input id="dish-name" name="name" type="text" maxlength="80" required placeholder="e.g. Grandma's Dumplings" />
@@ -80,8 +80,13 @@
       <div id="detail-icon"></div>
       <button type="button" id="detail-photo-btn" class="text-link-btn">Change photo</button>
       <input id="detail-photo-input" type="file" accept="image/*" capture="environment" class="visually-hidden" />
+
       <h2 id="detail-name"></h2>
       <pre id="detail-recipe"></pre>
+      <div class="detail-actions">
+        <button type="button" id="detail-edit-btn" class="text-link-btn">Edit</button>
+        <button type="button" id="detail-delete-btn" class="text-link-btn danger">Delete</button>
+      </div>
     </div>
   </div>
 

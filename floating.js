@@ -116,6 +116,14 @@ class FloatingBoard {
     else state.el.insertBefore(newVisual, state.el.firstChild);
   }
 
+  updateDishLabel(dish) {
+    const state = this.icons.get(dish.id);
+    if (!state) return;
+    const label = state.el.querySelector('.dish-label');
+    if (label) label.textContent = dish.name;
+    state.el.setAttribute('aria-label', dish.name);
+  }
+
   removeDish(dishId) {
     const state = this.icons.get(dishId);
     if (state) {
