@@ -1,0 +1,278 @@
+// jinglefork core app logic:
+// - reads ?account_name= from the URL
+// - fetches/parses the shared dishes.csv from S3, filtered by account_name
+// - writes new dishes back via a read-modify-write PUT of the whole CSV
+// - wires up the floating board, list panel, and modals
+
+// ---------------------------------------------------------------------
+// CONFIG — replace with your bucket's public object URL before deploying.
+// The bucket must allow public GET + PUT and have CORS enabled for your
+// GitHub Pages origin. See README.md for setup steps.
+const CSV_URL = 'https://jinglefork.s3.ap-southeast-1.amazonaws.com/dishes.csv';
+// ---------------------------------------------------------------------
+
+const CSV_HEADERS = ['account_name', 'dish_id', 'name', 'recipe', 'created_at'];
+
+function getAccountName() {
+  const params = new URLSearchParams(window.location.search);
+  return (params.get('account_name') || '').trim();
+}
+
+// --- Minimal RFC4180-style CSV parse/stringify (handles quotes/commas/newlines) ---
+
+function parseCSV(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+
+    if (inQuotes) {
+      if (c === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; }
+        else { inQuotes = false; }
+      } else {
+        field += c;
+      }
+    } else if (c === '"') {
+      inQuotes = true;
+    } else if (c === ',') {
+      row.push(field); field = '';
+    } else if (c === '\n') {
+      row.push(field); field = '';
+      rows.push(row); row = [];
+    } else if (c === '\r') {
+      // skip, \n handles the row break
+    } else {
+      field += c;
+    }
+  }
+  if (field.length > 0 || row.length > 0) { row.push(field); rows.push(row); }
+
+  return rows.filter((r) => r.some((f) => f !== ''));
+}
+
+function csvEscape(value) {
+  const str = String(value ?? '');
+  if (/[",\n\r]/.test(str)) return '"' + str.replace(/"/g, '""') + '"';
+  return str;
+}
+
+function stringifyCSV(rows) {
+  return rows.map((r) => r.map(csvEscape).join(',')).join('\r\n') + '\r\n';
+}
+
+function rowsToDishes(rows, accountName) {
+  if (rows.length === 0) return [];
+  const header = rows[0].map((h) => h.trim().toLowerCase());
+  const idx = {
+    account_name: header.indexOf('account_name'),
+    dish_id: header.indexOf('dish_id'),
+    name: header.indexOf('name'),
+    recipe: header.indexOf('recipe'),
+    created_at: header.indexOf('created_at'),
+  };
+
+  const dishes = [];
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (idx.account_name === -1 || r[idx.account_name] !== accountName) continue;
+    dishes.push({
+      id: r[idx.dish_id] || `legacy-${i}`,
+      name: r[idx.name] || '(untitled dish)',
+      recipe: r[idx.recipe] || '',
+      created_at: r[idx.created_at] || '',
+    });
+  }
+  return dishes;
+}
+
+async function fetchAllRows() {
+  const res = await fetch(CSV_URL + '?t=' + Date.now(), { cache: 'no-store' });
+  if (res.status === 404) return [CSV_HEADERS];
+  if (!res.ok) throw new Error(`Failed to fetch dishes (${res.status})`);
+  const text = await res.text();
+  const rows = parseCSV(text);
+  return rows.length > 0 ? rows : [CSV_HEADERS];
+}
+
+async function fetchDishes(accountName) {
+  const rows = await fetchAllRows();
+  return rowsToDishes(rows, accountName);
+}
+
+async function saveDish(accountName, dish) {
+  const rows = await fetchAllRows();
+  const newRow = [accountName, dish.id, dish.name, dish.recipe, dish.created_at];
+  rows.push(newRow);
+  const body = stringifyCSV(rows);
+
+  const res = await fetch(CSV_URL, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'text/csv' },
+    body,
+  });
+  if (!res.ok) throw new Error(`Failed to save dish (${res.status})`);
+}
+
+function makeDishId() {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+// ---------------------------------------------------------------------
+// UI wiring
+// ---------------------------------------------------------------------
+
+document.addEventListener('DOMContentLoaded', () => {
+  const accountName = getAccountName();
+
+  const stageEl = document.getElementById('stage');
+  const accountBadge = document.getElementById('account-badge');
+  const loadingOverlay = document.getElementById('loading-overlay');
+
+  const listToggle = document.getElementById('list-toggle');
+  const listPanel = document.getElementById('list-panel');
+  const listClose = document.getElementById('list-close');
+  const dishListEl = document.getElementById('dish-list');
+
+  const cookBtn = document.getElementById('cook-btn');
+  const addModal = document.getElementById('add-modal');
+  const addClose = document.getElementById('add-close');
+  const addForm = document.getElementById('add-form');
+  const addStatus = document.getElementById('add-status');
+  const saveDishBtn = document.getElementById('save-dish-btn');
+
+  const detailModal = document.getElementById('detail-modal');
+  const detailClose = document.getElementById('detail-close');
+  const detailIcon = document.getElementById('detail-icon');
+  const detailName = document.getElementById('detail-name');
+  const detailRecipe = document.getElementById('detail-recipe');
+
+  const introModal = document.getElementById('intro-modal');
+  const introClose = document.getElementById('intro-close');
+  const introOk = document.getElementById('intro-ok');
+
+  accountBadge.textContent = accountName ? `👤 ${accountName}` : '⚠️ no account_name set';
+
+  if (!accountName) {
+    loadingOverlay.classList.add('hidden');
+    accountBadge.title = 'Add ?account_name=yourname to the URL to see your dishes.';
+    dishListEl.innerHTML = '<div class="empty-list">Add <code>?account_name=yourname</code> to the URL to get started.</div>';
+    return;
+  }
+
+  const board = new FloatingBoard(stageEl);
+  let dishes = [];
+
+  function openDetail(dish) {
+    detailIcon.innerHTML = '';
+    detailIcon.appendChild(makeDishIconCanvas(dish.name));
+    detailName.textContent = dish.name;
+    detailRecipe.textContent = dish.recipe && dish.recipe.trim()
+      ? dish.recipe
+      : 'No recipe written yet.';
+    detailModal.classList.remove('hidden');
+  }
+
+  function closeDetail() { detailModal.classList.add('hidden'); }
+
+  function renderList() {
+    dishListEl.innerHTML = '';
+    if (dishes.length === 0) {
+      dishListEl.innerHTML = '<div class="empty-list">No dishes yet. Tap "I want to cook…" to add one!</div>';
+      return;
+    }
+    for (const dish of dishes) {
+      const row = document.createElement('div');
+      row.className = 'dish-row';
+      row.tabIndex = 0;
+      row.appendChild(makeDishIconCanvas(dish.name));
+      const span = document.createElement('span');
+      span.textContent = dish.name;
+      row.appendChild(span);
+      row.addEventListener('click', () => openDetail(dish));
+      row.addEventListener('keydown', (e) => { if (e.key === 'Enter') openDetail(dish); });
+      dishListEl.appendChild(row);
+    }
+  }
+
+  function addDishToUI(dish) {
+    dishes.push(dish);
+    board.addDish(dish, openDetail);
+    renderList();
+  }
+
+  async function init() {
+    try {
+      dishes = await fetchDishes(accountName);
+    } catch (err) {
+      console.error(err);
+      dishListEl.innerHTML = `<div class="empty-list">Couldn't load your dishes. ${err.message}</div>`;
+      loadingOverlay.classList.add('hidden');
+      return;
+    }
+
+    for (const dish of dishes) board.addDish(dish, openDetail);
+    board.start();
+    renderList();
+    loadingOverlay.classList.add('hidden');
+
+    if (dishes.length === 0) introModal.classList.remove('hidden');
+  }
+
+  // list panel
+  listToggle.addEventListener('click', () => listPanel.classList.toggle('hidden'));
+  listClose.addEventListener('click', () => listPanel.classList.add('hidden'));
+
+  // add dish modal
+  cookBtn.addEventListener('click', () => {
+    addForm.reset();
+    addStatus.textContent = '';
+    addStatus.className = 'status-msg';
+    addModal.classList.remove('hidden');
+  });
+  addClose.addEventListener('click', () => addModal.classList.add('hidden'));
+  addModal.addEventListener('click', (e) => { if (e.target === addModal) addModal.classList.add('hidden'); });
+
+  addForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = document.getElementById('dish-name').value.trim();
+    const recipe = document.getElementById('dish-recipe').value.trim();
+    if (!name) return;
+
+    saveDishBtn.disabled = true;
+    addStatus.textContent = 'Saving…';
+    addStatus.className = 'status-msg';
+
+    const dish = { id: makeDishId(), name, recipe, created_at: new Date().toISOString() };
+
+    // optimistic UI: show it floating immediately
+    addDishToUI(dish);
+
+    try {
+      await saveDish(accountName, dish);
+      addStatus.textContent = 'Saved!';
+      addStatus.className = 'status-msg ok';
+      setTimeout(() => { addModal.classList.add('hidden'); }, 500);
+    } catch (err) {
+      console.error(err);
+      addStatus.textContent = `Couldn't save to the cloud, but it's on your screen: ${err.message}`;
+      addStatus.className = 'status-msg error';
+    } finally {
+      saveDishBtn.disabled = false;
+    }
+  });
+
+  // detail modal
+  detailClose.addEventListener('click', closeDetail);
+  detailModal.addEventListener('click', (e) => { if (e.target === detailModal) closeDetail(); });
+
+  // intro modal
+  introClose.addEventListener('click', () => introModal.classList.add('hidden'));
+  introOk.addEventListener('click', () => introModal.classList.add('hidden'));
+  introModal.addEventListener('click', (e) => { if (e.target === introModal) introModal.classList.add('hidden'); });
+
+  init();
+});

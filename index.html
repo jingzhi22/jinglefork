@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>jinglefork</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <div id="stage">
+    <!-- floating dish icons get injected here -->
+  </div>
+
+  <header id="topbar">
+    <div id="account-badge"></div>
+    <button id="list-toggle" title="View all dishes" aria-label="View all dishes">📜</button>
+  </header>
+
+  <button id="cook-btn">I want to cook&hellip;</button>
+
+  <!-- List panel -->
+  <aside id="list-panel" class="hidden">
+    <div class="panel-header">
+      <h2>Your Dishes</h2>
+      <button id="list-close" aria-label="Close list">✕</button>
+    </div>
+    <div id="dish-list"></div>
+  </aside>
+
+  <!-- Add dish modal -->
+  <div id="add-modal" class="modal hidden">
+    <div class="modal-box">
+      <button class="modal-close" id="add-close" aria-label="Close">✕</button>
+      <h2>What do you want to cook?</h2>
+      <form id="add-form">
+        <label for="dish-name">Dish name</label>
+        <input id="dish-name" name="name" type="text" maxlength="80" required placeholder="e.g. Grandma's Dumplings" />
+
+        <label for="dish-recipe">Recipe <span class="optional">(optional)</span></label>
+        <textarea id="dish-recipe" name="recipe" rows="6" maxlength="4000" placeholder="Ingredients, steps, notes..."></textarea>
+
+        <button type="submit" id="save-dish-btn">Save Dish</button>
+        <p id="add-status" class="status-msg"></p>
+      </form>
+    </div>
+  </div>
+
+  <!-- Dish detail modal -->
+  <div id="detail-modal" class="modal hidden">
+    <div class="modal-box">
+      <button class="modal-close" id="detail-close" aria-label="Close">✕</button>
+      <div id="detail-icon"></div>
+      <h2 id="detail-name"></h2>
+      <pre id="detail-recipe"></pre>
+    </div>
+  </div>
+
+  <!-- Intro overlay for empty accounts -->
+  <div id="intro-modal" class="modal hidden">
+    <div class="modal-box">
+      <button class="modal-close" id="intro-close" aria-label="Close">✕</button>
+      <h2>Welcome to jinglefork! 🍲</h2>
+      <p class="intro-text">
+        This is your own little cooking pond. Every dish you've made or want to make
+        floats around as a little icon &mdash; just like fish in a pond, or that old DVD logo
+        bouncing around your screen.
+      </p>
+      <p class="intro-text">
+        Tap <strong>"I want to cook&hellip;"</strong> below to add your first dish.
+        Tap any floating icon (or use the 📜 list in the top right) to see its recipe.
+      </p>
+      <button id="intro-ok">Let's cook!</button>
+    </div>
+  </div>
+
+  <div id="loading-overlay" class="modal">
+    <div class="modal-box loading-box">
+      <p>Loading your dishes&hellip;</p>
+    </div>
+  </div>
+
+  <script src="icon.js"></script>
+  <script src="floating.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
