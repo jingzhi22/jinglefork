@@ -191,13 +191,26 @@ document.addEventListener('DOMContentLoaded', () => {
   accountClose.addEventListener('click', () => accountModal.classList.add('hidden'));
   accountModal.addEventListener('click', (e) => { if (e.target === accountModal) accountModal.classList.add('hidden'); });
 
-  accountForm.addEventListener('submit', (e) => {
+  accountForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const newName = accountNameInput.value.trim();
     if (!newName || newName === accountName) {
       accountModal.classList.add('hidden');
       return;
     }
+
+    if (pendingSaves > 0) {
+      const submitBtn = accountForm.querySelector('button[type="submit"]');
+      if (submitBtn) submitBtn.disabled = true;
+      accountNameInput.disabled = true;
+      // Wait for in-flight saves to finish so navigating away doesn't abort them.
+      while (pendingSaves > 0) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      if (submitBtn) submitBtn.disabled = false;
+      accountNameInput.disabled = false;
+    }
+
     const url = new URL(window.location.href);
     url.searchParams.set('account_name', newName);
     window.location.href = url.toString();
@@ -214,6 +227,14 @@ document.addEventListener('DOMContentLoaded', () => {
   let dishes = [];
   let addIconDataUrl = '';
   let detailDish = null;
+
+  // Tracks in-flight saveDish() calls so we can stop the user from
+  // navigating away (which aborts the pending fetch) before a save lands.
+  let pendingSaves = 0;
+  function trackSave(promise) {
+    pendingSaves++;
+    return promise.finally(() => { pendingSaves--; });
+  }
 
   function openDetail(dish) {
     detailDish = dish;
@@ -318,7 +339,7 @@ document.addEventListener('DOMContentLoaded', () => {
     addDishToUI(dish);
 
     try {
-      await saveDish(accountName, dish);
+      await trackSave(saveDish(accountName, dish));
       addStatus.textContent = 'Saved!';
       addStatus.className = 'status-msg ok';
       setTimeout(() => { addModal.classList.add('hidden'); }, 500);
@@ -339,6 +360,9 @@ document.addEventListener('DOMContentLoaded', () => {
   detailPhotoInput.addEventListener('change', async () => {
     const file = detailPhotoInput.files && detailPhotoInput.files[0];
     if (!file || !detailDish) return;
+    detailPhotoBtn.disabled = true;
+    const prevLabel = detailPhotoBtn.textContent;
+    detailPhotoBtn.textContent = 'Saving photo…';
     try {
       const iconDataUrl = await fileToDishIcon(file);
       detailDish.icon = iconDataUrl;
@@ -346,12 +370,14 @@ document.addEventListener('DOMContentLoaded', () => {
       detailIcon.appendChild(makeDishIconEl(detailDish));
       board.updateDishIcon(detailDish);
       renderList();
-      await saveDish(accountName, detailDish);
+      await trackSave(saveDish(accountName, detailDish));
     } catch (err) {
       console.error(err);
       alert(`Couldn't save that photo: ${err.message}`);
     } finally {
       detailPhotoInput.value = '';
+      detailPhotoBtn.disabled = false;
+      detailPhotoBtn.textContent = prevLabel;
     }
   });
 
