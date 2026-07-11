@@ -201,6 +201,14 @@ document.addEventListener('DOMContentLoaded', () => {
   accountClose.addEventListener('click', () => accountModal.classList.add('hidden'));
   accountModal.addEventListener('click', (e) => { if (e.target === accountModal) accountModal.classList.add('hidden'); });
 
+  // Tracks in-flight saveDish() calls so we can stop the user from
+  // navigating away (which aborts the pending fetch) before a save lands.
+  let pendingSaves = 0;
+  function trackSave(promise) {
+    pendingSaves++;
+    return promise.finally(() => { pendingSaves--; });
+  }
+
   accountForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const newName = accountNameInput.value.trim();
@@ -237,14 +245,6 @@ document.addEventListener('DOMContentLoaded', () => {
   let dishes = [];
   let addIconDataUrl = '';
   let detailDish = null;
-
-  // Tracks in-flight saveDish() calls so we can stop the user from
-  // navigating away (which aborts the pending fetch) before a save lands.
-  let pendingSaves = 0;
-  function trackSave(promise) {
-    pendingSaves++;
-    return promise.finally(() => { pendingSaves--; });
-  }
 
   function openDetail(dish) {
     detailDish = dish;
