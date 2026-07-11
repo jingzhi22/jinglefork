@@ -109,7 +109,17 @@ async function fetchDishes(accountName) {
 // and edits to an existing dish (e.g. a new icon photo) can be saved.
 async function saveDish(accountName, dish) {
   const rows = await fetchAllRows();
-  const header = rows[0].map((h) => h.trim().toLowerCase());
+
+  // Migrate older CSVs whose header predates a column in CSV_HEADERS
+  // (e.g. 'icon') so lookups by header name don't silently miss data.
+  let header = rows[0].map((h) => h.trim().toLowerCase());
+  for (const col of CSV_HEADERS) {
+    if (!header.includes(col)) {
+      rows[0].push(col);
+      header.push(col);
+    }
+  }
+
   const idxAccount = header.indexOf('account_name');
   const idxDishId = header.indexOf('dish_id');
 
