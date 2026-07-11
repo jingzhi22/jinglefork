@@ -64,7 +64,41 @@ html, body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.12s ease;
 }
+#account-badge:active { transform: scale(0.96); }
+
+#account-form { display: flex; flex-direction: column; gap: 6px; }
+#account-form label {
+  font-weight: 700;
+  font-size: 13px;
+  margin-top: 4px;
+  color: var(--wood-dark);
+}
+#account-form input {
+  font-family: var(--font-body);
+  font-size: 14px;
+  padding: 10px;
+  border: 2px solid var(--parchment-dark);
+  border-radius: 8px;
+  background: #fffdf6;
+  color: var(--ink);
+}
+#account-form input:focus { outline: none; border-color: var(--accent); }
+#account-save-btn {
+  margin-top: 16px;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  color: #fff;
+  background: var(--leaf);
+  border: 3px solid var(--leaf-dark);
+  border-radius: 10px;
+  padding: 12px;
+  cursor: pointer;
+  box-shadow: 3px 3px 0 var(--shadow);
+}
+#account-save-btn:active { transform: translateY(2px); box-shadow: 1px 1px 0 var(--shadow); }
 
 #list-toggle {
   pointer-events: auto;

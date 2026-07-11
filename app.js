@@ -154,7 +154,32 @@ document.addEventListener('DOMContentLoaded', () => {
   const introClose = document.getElementById('intro-close');
   const introOk = document.getElementById('intro-ok');
 
+  const accountModal = document.getElementById('account-modal');
+  const accountClose = document.getElementById('account-close');
+  const accountForm = document.getElementById('account-form');
+  const accountNameInput = document.getElementById('account-name-input');
+
   accountBadge.textContent = accountName ? `👤 ${accountName}` : '⚠️ no account_name set';
+
+  accountBadge.addEventListener('click', () => {
+    accountNameInput.value = accountName;
+    accountModal.classList.remove('hidden');
+    accountNameInput.focus();
+  });
+  accountClose.addEventListener('click', () => accountModal.classList.add('hidden'));
+  accountModal.addEventListener('click', (e) => { if (e.target === accountModal) accountModal.classList.add('hidden'); });
+
+  accountForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const newName = accountNameInput.value.trim();
+    if (!newName || newName === accountName) {
+      accountModal.classList.add('hidden');
+      return;
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set('account_name', newName);
+    window.location.href = url.toString();
+  });
 
   if (!accountName) {
     loadingOverlay.classList.add('hidden');

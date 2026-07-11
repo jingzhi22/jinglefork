@@ -10,8 +10,44 @@ class FloatingBoard {
     this.stage = stageEl;
     this.icons = new Map(); // dishId -> { el, x, y, vx, vy }
     this.rafId = null;
+    this.audioCtx = null;
     this._onResize = () => this._clampAll();
     window.addEventListener('resize', this._onResize);
+  }
+
+  // Lazily created so the AudioContext starts in a user-gesture-friendly state.
+  _ensureAudio() {
+    if (!this.audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      this.audioCtx = new Ctx();
+    }
+    if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
+    return this.audioCtx;
+  }
+
+  // A soft, calming "boik" — a short sine blip with a gentle downward pitch glide.
+  _playBoik() {
+    const ctx = this._ensureAudio();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(420, now);
+    osc.frequency.exponentialRampToValueAtTime(220, now + 0.12);
+
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(0.15, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.2);
   }
 
   start() {
@@ -93,11 +129,15 @@ class FloatingBoard {
       state.x += state.vx * dt;
       state.y += state.vy * dt;
 
-      if (state.x <= 0) { state.x = 0; state.vx = Math.abs(state.vx); }
-      else if (state.x >= maxX) { state.x = maxX; state.vx = -Math.abs(state.vx); }
+      let bounced = false;
+      if (state.x <= 0) { state.x = 0; state.vx = Math.abs(state.vx); bounced = true; }
+      else if (state.x >= maxX) { state.x = maxX; state.vx = -Math.abs(state.vx); bounced = true; }
 
-      if (state.y <= 0) { state.y = 0; state.vy = Math.abs(state.vy); }
-      else if (state.y >= maxY) { state.y = maxY; state.vy = -Math.abs(state.vy); }
+      if (state.y <= 0) { state.y = 0; state.vy = Math.abs(state.vy); bounced = true; }
+      else if (state.y >= maxY) { state.y = maxY; state.vy = -Math.abs(state.vy); bounced = true; }
+
+      if (bounced && !state.atEdge) this._playBoik();
+      state.atEdge = bounced;
 
       this._applyTransform(state);
     }

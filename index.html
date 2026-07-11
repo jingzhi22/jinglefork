@@ -15,7 +15,7 @@
   </div>
 
   <header id="topbar">
-    <div id="account-badge"></div>
+    <button id="account-badge" title="Change account"></button>
     <button id="list-toggle" title="View all dishes" aria-label="View all dishes">📜</button>
   </header>
 
@@ -44,6 +44,19 @@
 
         <button type="submit" id="save-dish-btn">Save Dish</button>
         <p id="add-status" class="status-msg"></p>
+      </form>
+    </div>
+  </div>
+
+  <!-- Account modal -->
+  <div id="account-modal" class="modal hidden">
+    <div class="modal-box">
+      <button class="modal-close" id="account-close" aria-label="Close">✕</button>
+      <h2>Switch account</h2>
+      <form id="account-form">
+        <label for="account-name-input">Account name</label>
+        <input id="account-name-input" name="account_name" type="text" maxlength="80" required placeholder="e.g. jing" />
+        <button type="submit" id="account-save-btn">Switch</button>
       </form>
     </div>
   </div>
