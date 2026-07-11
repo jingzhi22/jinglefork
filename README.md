@@ -50,6 +50,7 @@ sensitive.
      }
    ]
    ```
+
    (You can use `"*"` for `AllowedOrigins` while testing, then lock it
    down once your Pages URL is live.)
 

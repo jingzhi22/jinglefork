@@ -2,8 +2,8 @@
 // and reflects off the viewport edges. Positions are re-clamped on resize.
 
 const ICON_SIZE = 64;
-const MIN_SPEED = 0.35;
-const MAX_SPEED = 0.9;
+const MIN_SPEED = 0.07;
+const MAX_SPEED = 0.18;
 
 class FloatingBoard {
   constructor(stageEl) {
