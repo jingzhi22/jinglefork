@@ -11,7 +11,7 @@
 const CSV_URL = 'https://jinglefork.s3.ap-southeast-1.amazonaws.com/dishes.csv';
 // ---------------------------------------------------------------------
 
-const CSV_HEADERS = ['account_name', 'dish_id', 'name', 'recipe', 'created_at'];
+const CSV_HEADERS = ['account_name', 'dish_id', 'name', 'recipe', 'created_at', 'icon'];
 
 function getAccountName() {
   const params = new URLSearchParams(window.location.search);
@@ -73,6 +73,7 @@ function rowsToDishes(rows, accountName) {
     name: header.indexOf('name'),
     recipe: header.indexOf('recipe'),
     created_at: header.indexOf('created_at'),
+    icon: header.indexOf('icon'),
   };
 
   const dishes = [];
@@ -84,6 +85,7 @@ function rowsToDishes(rows, accountName) {
       name: r[idx.name] || '(untitled dish)',
       recipe: r[idx.recipe] || '',
       created_at: r[idx.created_at] || '',
+      icon: idx.icon !== -1 ? (r[idx.icon] || '') : '',
     });
   }
   return dishes;
@@ -103,10 +105,26 @@ async function fetchDishes(accountName) {
   return rowsToDishes(rows, accountName);
 }
 
+// Upserts a dish row (matched by account_name + dish_id) so both new dishes
+// and edits to an existing dish (e.g. a new icon photo) can be saved.
 async function saveDish(accountName, dish) {
   const rows = await fetchAllRows();
-  const newRow = [accountName, dish.id, dish.name, dish.recipe, dish.created_at];
-  rows.push(newRow);
+  const header = rows[0].map((h) => h.trim().toLowerCase());
+  const idxAccount = header.indexOf('account_name');
+  const idxDishId = header.indexOf('dish_id');
+
+  const newRow = [accountName, dish.id, dish.name, dish.recipe, dish.created_at, dish.icon || ''];
+
+  let existingIndex = -1;
+  for (let i = 1; i < rows.length; i++) {
+    if (rows[i][idxAccount] === accountName && rows[i][idxDishId] === dish.id) {
+      existingIndex = i;
+      break;
+    }
+  }
+  if (existingIndex !== -1) rows[existingIndex] = newRow;
+  else rows.push(newRow);
+
   const body = stringifyCSV(rows);
 
   const res = await fetch(CSV_URL, {
@@ -143,10 +161,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const addForm = document.getElementById('add-form');
   const addStatus = document.getElementById('add-status');
   const saveDishBtn = document.getElementById('save-dish-btn');
+  const addPhotoInput = document.getElementById('dish-photo');
+  const addIconPreview = document.getElementById('add-icon-preview');
 
   const detailModal = document.getElementById('detail-modal');
   const detailClose = document.getElementById('detail-close');
   const detailIcon = document.getElementById('detail-icon');
+  const detailPhotoInput = document.getElementById('detail-photo-input');
+  const detailPhotoBtn = document.getElementById('detail-photo-btn');
   const detailName = document.getElementById('detail-name');
   const detailRecipe = document.getElementById('detail-recipe');
 
@@ -190,10 +212,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const board = new FloatingBoard(stageEl);
   let dishes = [];
+  let addIconDataUrl = '';
+  let detailDish = null;
 
   function openDetail(dish) {
+    detailDish = dish;
     detailIcon.innerHTML = '';
-    detailIcon.appendChild(makeDishIconCanvas(dish.name));
+    detailIcon.appendChild(makeDishIconEl(dish));
     detailName.textContent = dish.name;
     detailRecipe.textContent = dish.recipe && dish.recipe.trim()
       ? dish.recipe
@@ -213,7 +238,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const row = document.createElement('div');
       row.className = 'dish-row';
       row.tabIndex = 0;
-      row.appendChild(makeDishIconCanvas(dish.name));
+      row.appendChild(makeDishIconEl(dish));
       const span = document.createElement('span');
       span.textContent = dish.name;
       row.appendChild(span);
@@ -256,10 +281,26 @@ document.addEventListener('DOMContentLoaded', () => {
     addForm.reset();
     addStatus.textContent = '';
     addStatus.className = 'status-msg';
+    addIconDataUrl = '';
+    addIconPreview.innerHTML = '';
     addModal.classList.remove('hidden');
   });
   addClose.addEventListener('click', () => addModal.classList.add('hidden'));
   addModal.addEventListener('click', (e) => { if (e.target === addModal) addModal.classList.add('hidden'); });
+
+  addPhotoInput.addEventListener('change', async () => {
+    const file = addPhotoInput.files && addPhotoInput.files[0];
+    if (!file) return;
+    try {
+      addIconDataUrl = await fileToDishIcon(file);
+      addIconPreview.innerHTML = '';
+      addIconPreview.appendChild(makeDishIconEl({ name: '', icon: addIconDataUrl }));
+    } catch (err) {
+      console.error(err);
+      addStatus.textContent = `Couldn't use that photo: ${err.message}`;
+      addStatus.className = 'status-msg error';
+    }
+  });
 
   addForm.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -271,7 +312,7 @@ document.addEventListener('DOMContentLoaded', () => {
     addStatus.textContent = 'Saving…';
     addStatus.className = 'status-msg';
 
-    const dish = { id: makeDishId(), name, recipe, created_at: new Date().toISOString() };
+    const dish = { id: makeDishId(), name, recipe, created_at: new Date().toISOString(), icon: addIconDataUrl };
 
     // optimistic UI: show it floating immediately
     addDishToUI(dish);
@@ -293,6 +334,26 @@ document.addEventListener('DOMContentLoaded', () => {
   // detail modal
   detailClose.addEventListener('click', closeDetail);
   detailModal.addEventListener('click', (e) => { if (e.target === detailModal) closeDetail(); });
+
+  detailPhotoBtn.addEventListener('click', () => detailPhotoInput.click());
+  detailPhotoInput.addEventListener('change', async () => {
+    const file = detailPhotoInput.files && detailPhotoInput.files[0];
+    if (!file || !detailDish) return;
+    try {
+      const iconDataUrl = await fileToDishIcon(file);
+      detailDish.icon = iconDataUrl;
+      detailIcon.innerHTML = '';
+      detailIcon.appendChild(makeDishIconEl(detailDish));
+      board.updateDishIcon(detailDish);
+      renderList();
+      await saveDish(accountName, detailDish);
+    } catch (err) {
+      console.error(err);
+      alert(`Couldn't save that photo: ${err.message}`);
+    } finally {
+      detailPhotoInput.value = '';
+    }
+  });
 
   // intro modal
   introClose.addEventListener('click', () => introModal.classList.add('hidden'));

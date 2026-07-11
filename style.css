@@ -156,9 +156,13 @@ html, body {
   z-index: 2;
   touch-action: manipulation;
 }
-.float-icon canvas {
+.float-icon .dish-icon {
   width: 48px;
   height: 48px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.float-icon canvas.dish-icon {
   image-rendering: pixelated;
 }
 .float-icon .dish-label {
@@ -244,13 +248,16 @@ html, body {
 .dish-row:hover, .dish-row:active {
   background: var(--parchment-dark);
 }
-.dish-row canvas {
+.dish-row .dish-icon {
   width: 36px;
   height: 36px;
   border-radius: 8px;
   border: 2px solid var(--wood);
-  image-rendering: pixelated;
+  object-fit: cover;
   flex-shrink: 0;
+}
+.dish-row canvas.dish-icon {
+  image-rendering: pixelated;
 }
 .dish-row span {
   font-weight: 700;
@@ -352,12 +359,64 @@ html, body {
 .status-msg.ok { color: var(--leaf-dark); }
 
 #detail-icon { display: flex; justify-content: center; margin-bottom: 8px; }
-#detail-icon canvas {
+#detail-icon .dish-icon {
   width: 72px;
   height: 72px;
   border-radius: 14px;
   border: 3px solid var(--wood);
+  object-fit: cover;
+}
+#detail-icon canvas.dish-icon {
   image-rendering: pixelated;
+}
+.text-link-btn {
+  display: block;
+  margin: 0 auto 12px;
+  background: none;
+  border: none;
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--accent-dark);
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 4px;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- Icon upload (add-dish photo) ---------- */
+.icon-upload {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.icon-upload-preview {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  border: 2px dashed var(--parchment-dark);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.icon-upload-preview .dish-icon {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.icon-upload input[type="file"] {
+  font-size: 12px;
+  flex: 1;
+  min-width: 0;
 }
 #detail-recipe {
   white-space: pre-wrap;

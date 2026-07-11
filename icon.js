@@ -64,9 +64,59 @@ function drawDishIcon(canvas, name) {
   return canvas;
 }
 
+// Builds the visual element for a dish: an uploaded 64x64 photo if the dish
+// has one, otherwise the deterministic generated pattern.
 // eslint-disable-next-line no-unused-vars
-function makeDishIconCanvas(name) {
+function makeDishIconEl(dish) {
+  if (dish && dish.icon) {
+    const img = document.createElement('img');
+    img.className = 'dish-icon dish-icon-photo';
+    img.src = dish.icon;
+    img.alt = dish.name || '';
+    return img;
+  }
   const canvas = document.createElement('canvas');
-  drawDishIcon(canvas, name);
+  canvas.className = 'dish-icon';
+  drawDishIcon(canvas, dish && dish.name);
   return canvas;
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error || new Error('Could not read file'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function loadImageEl(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Could not load image'));
+    img.src = src;
+  });
+}
+
+// Reads an image file, center-crops it to a square, and downscales it to
+// a 64x64 JPEG data URL — the same "profile picture" pattern, but for dishes.
+// eslint-disable-next-line no-unused-vars
+async function fileToDishIcon(file) {
+  const dataUrl = await readFileAsDataUrl(file);
+  const img = await loadImageEl(dataUrl);
+
+  const side = Math.min(img.naturalWidth, img.naturalHeight);
+  const sx = (img.naturalWidth - side) / 2;
+  const sy = (img.naturalHeight - side) / 2;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, sx, sy, side, side, 0, 0, 64, 64);
+
+  return canvas.toDataURL('image/jpeg', 0.85);
 }

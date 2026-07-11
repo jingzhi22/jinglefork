@@ -76,8 +76,7 @@ class FloatingBoard {
     el.setAttribute('tabindex', '0');
     el.setAttribute('aria-label', dish.name);
 
-    const canvas = makeDishIconCanvas(dish.name);
-    el.appendChild(canvas);
+    el.appendChild(makeDishIconEl(dish));
 
     const label = document.createElement('div');
     label.className = 'dish-label';
@@ -106,6 +105,15 @@ class FloatingBoard {
     };
     this._applyTransform(state);
     this.icons.set(dish.id, state);
+  }
+
+  updateDishIcon(dish) {
+    const state = this.icons.get(dish.id);
+    if (!state) return;
+    const oldVisual = state.el.querySelector('.dish-icon');
+    const newVisual = makeDishIconEl(dish);
+    if (oldVisual) state.el.replaceChild(newVisual, oldVisual);
+    else state.el.insertBefore(newVisual, state.el.firstChild);
   }
 
   removeDish(dishId) {
