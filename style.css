@@ -165,6 +165,9 @@ html, body {
 .float-icon canvas.dish-icon {
   image-rendering: pixelated;
 }
+.float-icon canvas.dish-icon-emoji {
+  image-rendering: auto;
+}
 .float-icon .dish-label {
   position: absolute;
   bottom: -20px;
@@ -258,6 +261,9 @@ html, body {
 }
 .dish-row canvas.dish-icon {
   image-rendering: pixelated;
+}
+.dish-row canvas.dish-icon-emoji {
+  image-rendering: auto;
 }
 .dish-row span {
   font-weight: 700;
@@ -368,6 +374,9 @@ html, body {
 }
 #detail-icon canvas.dish-icon {
   image-rendering: pixelated;
+}
+#detail-icon canvas.dish-icon-emoji {
+  image-rendering: auto;
 }
 .text-link-btn {
   display: block;

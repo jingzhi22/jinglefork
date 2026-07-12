@@ -34,6 +34,78 @@ function mulberry32(seed) {
   };
 }
 
+// Keyword -> emoji lookup for common foods. Matched against the dish name
+// (longest keyword wins) so e.g. "Grandma's Fried Rice" hits "fried rice"
+// before the more generic "rice". Used to pick a recognizable icon before
+// falling back to the abstract generated pixel pattern.
+const FOOD_EMOJI = {
+  'fried rice': '🍚', 'rice': '🍚', 'sushi': '🍣', 'sashimi': '🍣',
+  'ramen': '🍜', 'noodle': '🍜', 'pho': '🍜', 'udon': '🍜',
+  'spaghetti': '🍝', 'pasta': '🍝', 'lasagna': '🍝',
+  'pizza': '🍕', 'burger': '🍔', 'hamburger': '🍔', 'cheeseburger': '🍔',
+  'hot dog': '🌭', 'hotdog': '🌭', 'sandwich': '🥪', 'sub': '🥪',
+  'taco': '🌮', 'burrito': '🌯', 'quesadilla': '🧀',
+  'dumpling': '🥟', 'gyoza': '🥟', 'wonton': '🥟', 'bao': '🥟',
+  'curry': '🍛', 'stew': '🍲', 'hot pot': '🍲', 'hotpot': '🍲', 'soup': '🍜',
+  'salad': '🥗',
+  'steak': '🥩', 'beef': '🥩', 'meat': '🥩', 'bacon': '🥓',
+  'chicken': '🍗', 'drumstick': '🍗', 'wing': '🍗', 'turkey': '🦃',
+  'fish': '🐟', 'salmon': '🐟', 'seafood': '🦐', 'shrimp': '🦐', 'prawn': '🦐',
+  'crab': '🦀', 'lobster': '🦞', 'squid': '🦑', 'oyster': '🦪',
+  'fried egg': '🍳', 'omelette': '🍳', 'omelet': '🍳', 'egg': '🥚',
+  'bread': '🍞', 'toast': '🍞', 'baguette': '🥖', 'croissant': '🥐',
+  'bagel': '🥯', 'pretzel': '🥨', 'pancake': '🥞', 'waffle': '🧇',
+  'cheese': '🧀', 'butter': '🧈',
+  'fries': '🍟', 'chips': '🍟', 'popcorn': '🍿',
+  'birthday cake': '🎂', 'cake': '🍰', 'cupcake': '🧁',
+  'pie': '🥧', 'donut': '🍩', 'doughnut': '🍩', 'cookie': '🍪',
+  'chocolate': '🍫', 'candy': '🍬', 'lollipop': '🍭', 'honey': '🍯',
+  'ice cream': '🍨', 'icecream': '🍨', 'gelato': '🍨', 'popsicle': '🍦',
+  'apple': '🍎', 'pear': '🍐', 'orange': '🍊', 'tangerine': '🍊',
+  'lemon': '🍋', 'banana': '🍌', 'watermelon': '🍉', 'grape': '🍇',
+  'strawberry': '🍓', 'blueberry': '🫐', 'cherry': '🍒', 'peach': '🍑',
+  'mango': '🥭', 'pineapple': '🍍', 'coconut': '🥥', 'kiwi': '🥝',
+  'tomato': '🍅', 'avocado': '🥑', 'eggplant': '🍆', 'potato': '🥔',
+  'carrot': '🥕', 'corn': '🌽', 'pepper': '🌶️', 'cucumber': '🥒',
+  'broccoli': '🥦', 'garlic': '🧄', 'onion': '🧅', 'mushroom': '🍄',
+  'peanut': '🥜', 'nut': '🌰', 'bean': '🫘', 'tofu': '🧊',
+  'milk tea': '🧋', 'coffee': '☕', 'tea': '🍵', 'boba': '🧋',
+  'juice': '🧃', 'milk': '🥛', 'beer': '🍺', 'wine': '🍷',
+  'cocktail': '🍸', 'smoothie': '🥤', 'soda': '🥤',
+  'meatball': '🍡', 'skewer': '🍢', 'kebab': '🍢', 'satay': '🍢',
+  'onigiri': '🍙', 'bento': '🍱', 'tempura': '🍤',
+};
+
+// Longest keyword first so more specific phrases (e.g. "fried rice") beat
+// shorter substrings (e.g. "rice") when both appear in the dish name.
+const FOOD_EMOJI_KEYS = Object.keys(FOOD_EMOJI).sort((a, b) => b.length - a.length);
+
+function matchFoodEmoji(name) {
+  const lower = (name || '').toLowerCase();
+  for (const key of FOOD_EMOJI_KEYS) {
+    if (lower.includes(key)) return FOOD_EMOJI[key];
+  }
+  return null;
+}
+
+function drawEmojiIcon(canvas, emoji) {
+  const SIZE = 64;
+  canvas.width = SIZE;
+  canvas.height = SIZE;
+  canvas.classList.add('dish-icon-emoji');
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#fffdf6';
+  ctx.fillRect(0, 0, SIZE, SIZE);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '40px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+  ctx.fillText(emoji, SIZE / 2, SIZE / 2 + 4);
+
+  return canvas;
+}
+
 const GRID = 8; // 8x8 grid, mirrored horizontally -> effectively 4x8 unique cells
 
 function drawDishIcon(canvas, name) {
@@ -65,7 +137,8 @@ function drawDishIcon(canvas, name) {
 }
 
 // Builds the visual element for a dish: an uploaded 64x64 photo if the dish
-// has one, otherwise the deterministic generated pattern.
+// has one, otherwise a matching food emoji icon if the name matches a known
+// keyword, otherwise the deterministic generated pattern.
 // eslint-disable-next-line no-unused-vars
 function makeDishIconEl(dish) {
   if (dish && dish.icon) {
@@ -77,6 +150,8 @@ function makeDishIconEl(dish) {
   }
   const canvas = document.createElement('canvas');
   canvas.className = 'dish-icon';
+  const emoji = matchFoodEmoji(dish && dish.name);
+  if (emoji) return drawEmojiIcon(canvas, emoji);
   drawDishIcon(canvas, dish && dish.name);
   return canvas;
 }
