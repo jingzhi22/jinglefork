@@ -141,19 +141,21 @@ function drawDishIcon(canvas, name) {
 // keyword, otherwise the deterministic generated pattern.
 // eslint-disable-next-line no-unused-vars
 function makeDishIconEl(dish) {
+  let el;
   if (dish && dish.icon) {
     const img = document.createElement('img');
     img.className = 'dish-icon dish-icon-photo';
     img.src = dish.icon;
     img.alt = dish.name || '';
-    return img;
+    el = img;
+  } else {
+    const canvas = document.createElement('canvas');
+    canvas.className = 'dish-icon';
+    const emoji = matchFoodEmoji(dish && dish.name);
+    el = emoji ? drawEmojiIcon(canvas, emoji) : (drawDishIcon(canvas, dish && dish.name), canvas);
   }
-  const canvas = document.createElement('canvas');
-  canvas.className = 'dish-icon';
-  const emoji = matchFoodEmoji(dish && dish.name);
-  if (emoji) return drawEmojiIcon(canvas, emoji);
-  drawDishIcon(canvas, dish && dish.name);
-  return canvas;
+  if (dish && !dish.cooked_before) el.classList.add('dish-icon-uncooked');
+  return el;
 }
 
 function readFileAsDataUrl(file) {

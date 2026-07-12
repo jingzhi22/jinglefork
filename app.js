@@ -11,7 +11,7 @@
 const CSV_URL = 'https://jinglefork.s3.ap-southeast-1.amazonaws.com/dishes.csv';
 // ---------------------------------------------------------------------
 
-const CSV_HEADERS = ['account_name', 'dish_id', 'name', 'recipe', 'created_at', 'icon'];
+const CSV_HEADERS = ['account_name', 'dish_id', 'name', 'recipe', 'created_at', 'icon', 'cooked_before'];
 
 function getAccountName() {
   const params = new URLSearchParams(window.location.search);
@@ -74,6 +74,7 @@ function rowsToDishes(rows, accountName) {
     recipe: header.indexOf('recipe'),
     created_at: header.indexOf('created_at'),
     icon: header.indexOf('icon'),
+    cooked_before: header.indexOf('cooked_before'),
   };
 
   const dishes = [];
@@ -86,6 +87,7 @@ function rowsToDishes(rows, accountName) {
       recipe: r[idx.recipe] || '',
       created_at: r[idx.created_at] || '',
       icon: idx.icon !== -1 ? (r[idx.icon] || '') : '',
+      cooked_before: idx.cooked_before !== -1 ? r[idx.cooked_before] === 'true' : false,
     });
   }
   return dishes;
@@ -123,7 +125,7 @@ async function saveDish(accountName, dish) {
   const idxAccount = header.indexOf('account_name');
   const idxDishId = header.indexOf('dish_id');
 
-  const newRow = [accountName, dish.id, dish.name, dish.recipe, dish.created_at, dish.icon || ''];
+  const newRow = [accountName, dish.id, dish.name, dish.recipe, dish.created_at, dish.icon || '', dish.cooked_before ? 'true' : 'false'];
 
   let existingIndex = -1;
   for (let i = 1; i < rows.length; i++) {
@@ -195,6 +197,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const saveDishBtn = document.getElementById('save-dish-btn');
   const addPhotoInput = document.getElementById('dish-photo');
   const addIconPreview = document.getElementById('add-icon-preview');
+  const cookedBeforeField = document.getElementById('cooked-before-field');
+  const cookedBeforeInput = document.getElementById('dish-cooked-before');
 
   const detailModal = document.getElementById('detail-modal');
   const detailClose = document.getElementById('detail-close');
@@ -299,9 +303,13 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('dish-name').value = dish.name;
       document.getElementById('dish-recipe').value = dish.recipe || '';
       if (dish.icon) addIconPreview.appendChild(makeDishIconEl({ name: '', icon: dish.icon }));
+      cookedBeforeField.classList.remove('hidden');
+      cookedBeforeInput.checked = !!dish.cooked_before;
     } else {
       addModalTitle.textContent = 'What do you want to cook?';
       saveDishBtn.textContent = 'Save Dish';
+      cookedBeforeField.classList.add('hidden');
+      cookedBeforeInput.checked = false;
     }
     addModal.classList.remove('hidden');
   }
@@ -388,9 +396,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const prevName = dish.name;
       const prevRecipe = dish.recipe;
       const prevIcon = dish.icon;
+      const prevCookedBefore = dish.cooked_before;
       dish.name = name;
       dish.recipe = recipe;
       dish.icon = addIconDataUrl;
+      dish.cooked_before = cookedBeforeInput.checked;
 
       detailIcon.innerHTML = '';
       detailIcon.appendChild(makeDishIconEl(dish));
@@ -410,6 +420,7 @@ document.addEventListener('DOMContentLoaded', () => {
         dish.name = prevName;
         dish.recipe = prevRecipe;
         dish.icon = prevIcon;
+        dish.cooked_before = prevCookedBefore;
         addStatus.textContent = `Couldn't save: ${err.message}`;
         addStatus.className = 'status-msg error';
       } finally {
@@ -418,7 +429,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const dish = { id: makeDishId(), name, recipe, created_at: new Date().toISOString(), icon: addIconDataUrl };
+    const dish = { id: makeDishId(), name, recipe, created_at: new Date().toISOString(), icon: addIconDataUrl, cooked_before: false };
 
     // optimistic UI: show it floating immediately
     addDishToUI(dish);

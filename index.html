@@ -54,6 +54,13 @@
         <label for="dish-recipe">Recipe <span class="optional">(optional)</span></label>
         <textarea id="dish-recipe" name="recipe" rows="6" maxlength="4000" placeholder="Ingredients, steps, notes..."></textarea>
 
+        <div id="cooked-before-field" class="hidden">
+          <label for="dish-cooked-before">
+            <input id="dish-cooked-before" name="cooked_before" type="checkbox" />
+            Cooked this before
+          </label>
+        </div>
+
         <button type="submit" id="save-dish-btn">Save Dish</button>
         <p id="add-status" class="status-msg"></p>
       </form>

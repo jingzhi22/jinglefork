@@ -156,6 +156,12 @@ html, body {
   z-index: 2;
   touch-action: manipulation;
 }
+.dish-icon-uncooked {
+  filter: grayscale(1);
+}
+#cooked-before-field.hidden {
+  display: none;
+}
 .float-icon .dish-icon {
   width: 48px;
   height: 48px;
