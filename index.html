@@ -64,11 +64,33 @@
   <div id="account-modal" class="modal hidden">
     <div class="modal-box">
       <button class="modal-close" id="account-close" aria-label="Close">✕</button>
-      <h2>Switch account</h2>
-      <form id="account-form">
-        <label for="account-name-input">Account name</label>
-        <input id="account-name-input" name="account_name" type="text" maxlength="80" required placeholder="e.g. jing" />
-        <button type="submit" id="account-save-btn">Switch</button>
+      <h2>Account</h2>
+
+      <div id="viewing-friend-banner" class="hidden">
+        <p id="viewing-friend-text"></p>
+        <button type="button" id="back-to-my-board-btn" class="text-link-btn">Back to my board</button>
+      </div>
+
+      <h3>Friends</h3>
+      <div id="friends-list"></div>
+      <form id="add-friend-form">
+        <input id="add-friend-input" type="text" maxlength="80" placeholder="Add a friend by name" />
+        <button type="submit" id="add-friend-submit">Add</button>
+      </form>
+
+      <button type="button" id="logout-btn" class="text-link-btn danger">Log out</button>
+    </div>
+  </div>
+
+  <!-- Login modal (mandatory: no close button) -->
+  <div id="login-modal" class="modal hidden">
+    <div class="modal-box">
+      <h2>Welcome to jinglefork! 🍲</h2>
+      <p class="intro-text">Enter your name to log in and start cooking.</p>
+      <form id="login-form">
+        <label for="login-name-input">Your name</label>
+        <input id="login-name-input" name="account_name" type="text" maxlength="80" required placeholder="e.g. jing" />
+        <button type="submit" id="login-btn">Log in</button>
       </form>
     </div>
   </div>

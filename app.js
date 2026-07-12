@@ -9,18 +9,45 @@
 // The bucket must allow public GET + PUT and have CORS enabled for your
 // GitHub Pages origin. See README.md for setup steps.
 const CSV_URL = 'https://jinglefork.s3.ap-southeast-1.amazonaws.com/dishes.csv';
+const ACCOUNTS_CSV_URL = 'https://jinglefork.s3.ap-southeast-1.amazonaws.com/accounts.csv';
 // ---------------------------------------------------------------------
 
 const CSV_HEADERS = ['account_name', 'dish_id', 'name', 'recipe', 'created_at', 'icon', 'cooked_before'];
+const ACCOUNTS_CSV_HEADERS = ['account_name', 'friends_list'];
 
+// `account_name` in the URL selects which board is displayed (e.g. a
+// friend's, via a shared link); it defaults to the logged-in account.
 function getAccountName() {
   const params = new URLSearchParams(window.location.search);
   return (params.get('account_name') || '').trim();
 }
 
+// The logged-in account persists across visits in localStorage, so browsing
+// a friend's board (which changes `account_name` in the URL) doesn't log
+// you out of your own.
+const ACCOUNT_STORAGE_KEY = 'jinglefork_account_name';
+
+function getStoredAccountName() {
+  try {
+    return (localStorage.getItem(ACCOUNT_STORAGE_KEY) || '').trim();
+  } catch (err) {
+    return '';
+  }
+}
+
+function setStoredAccountName(name) {
+  try { localStorage.setItem(ACCOUNT_STORAGE_KEY, name); } catch (err) { /* ignore */ }
+}
+
+function clearStoredAccountName() {
+  try { localStorage.removeItem(ACCOUNT_STORAGE_KEY); } catch (err) { /* ignore */ }
+}
+
 // --- Minimal RFC4180-style CSV parse/stringify (handles quotes/commas/newlines) ---
 
 function parseCSV(text) {
+  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1); // strip BOM
+
   const rows = [];
   let row = [];
   let field = '';
@@ -107,6 +134,74 @@ async function fetchDishes(accountName) {
   return rowsToDishes(rows, accountName);
 }
 
+// The accounts CSV can have multiple rows per account (a simple append log),
+// so the last matching row wins, mirroring saveDish's upsert semantics.
+function rowsToFriends(rows, accountName) {
+  if (rows.length === 0) return [];
+  const header = rows[0].map((h) => h.trim().toLowerCase());
+  const idxAccount = header.indexOf('account_name');
+  const idxFriends = header.indexOf('friends_list');
+  if (idxAccount === -1 || idxFriends === -1) return [];
+
+  let friendsField = '';
+  for (let i = 1; i < rows.length; i++) {
+    if (rows[i][idxAccount] === accountName) friendsField = rows[i][idxFriends] || '';
+  }
+
+  return friendsField
+    .split(';')
+    .map((f) => f.trim())
+    .filter((f) => f && f !== accountName);
+}
+
+async function fetchAllAccountRows() {
+  const res = await fetch(ACCOUNTS_CSV_URL + '?t=' + Date.now(), { cache: 'no-store' });
+  if (res.status === 404) return [ACCOUNTS_CSV_HEADERS];
+  if (!res.ok) throw new Error(`Failed to fetch accounts (${res.status})`);
+  const text = await res.text();
+  const rows = parseCSV(text);
+  return rows.length > 0 ? rows : [ACCOUNTS_CSV_HEADERS];
+}
+
+async function fetchFriends(accountName) {
+  const rows = await fetchAllAccountRows();
+  return rowsToFriends(rows, accountName);
+}
+
+// Upserts the account's friends_list row (replacing the last matching row,
+// or appending a new one if the account has none yet).
+async function saveFriends(accountName, friends) {
+  const rows = await fetchAllAccountRows();
+
+  let header = rows[0].map((h) => h.trim().toLowerCase());
+  for (const col of ACCOUNTS_CSV_HEADERS) {
+    if (!header.includes(col)) {
+      rows[0].push(col);
+      header.push(col);
+    }
+  }
+
+  const idxAccount = header.indexOf('account_name');
+
+  const newRow = [accountName, friends.join(';')];
+
+  let existingIndex = -1;
+  for (let i = 1; i < rows.length; i++) {
+    if (rows[i][idxAccount] === accountName) existingIndex = i;
+  }
+  if (existingIndex !== -1) rows[existingIndex] = newRow;
+  else rows.push(newRow);
+
+  const body = stringifyCSV(rows);
+
+  const res = await fetch(ACCOUNTS_CSV_URL, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'text/csv' },
+    body,
+  });
+  if (!res.ok) throw new Error(`Failed to save friends (${res.status})`);
+}
+
 // Upserts a dish row (matched by account_name + dish_id) so both new dishes
 // and edits to an existing dish (e.g. a new icon photo) can be saved.
 async function saveDish(accountName, dish) {
@@ -178,11 +273,30 @@ function makeDishId() {
 // ---------------------------------------------------------------------
 
 document.addEventListener('DOMContentLoaded', () => {
-  const accountName = getAccountName();
+  const viewerName = getStoredAccountName();
+  const accountName = getAccountName() || viewerName;
+  const isReadOnly = !!viewerName && accountName !== viewerName;
+
+  const loginModal = document.getElementById('login-modal');
+  const loginForm = document.getElementById('login-form');
+  const loginNameInput = document.getElementById('login-name-input');
+  const loadingOverlay = document.getElementById('loading-overlay');
+
+  if (!viewerName) {
+    loadingOverlay.classList.add('hidden');
+    loginModal.classList.remove('hidden');
+    loginForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = loginNameInput.value.trim();
+      if (!name) return;
+      setStoredAccountName(name);
+      window.location.reload();
+    });
+    return;
+  }
 
   const stageEl = document.getElementById('stage');
   const accountBadge = document.getElementById('account-badge');
-  const loadingOverlay = document.getElementById('loading-overlay');
 
   const listToggle = document.getElementById('list-toggle');
   const listPanel = document.getElementById('list-panel');
@@ -215,57 +329,99 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const accountModal = document.getElementById('account-modal');
   const accountClose = document.getElementById('account-close');
-  const accountForm = document.getElementById('account-form');
-  const accountNameInput = document.getElementById('account-name-input');
+  const friendsListEl = document.getElementById('friends-list');
+  const addFriendForm = document.getElementById('add-friend-form');
+  const addFriendInput = document.getElementById('add-friend-input');
+  const addFriendSubmit = document.getElementById('add-friend-submit');
+  const logoutBtn = document.getElementById('logout-btn');
+  const viewingFriendBanner = document.getElementById('viewing-friend-banner');
+  const viewingFriendText = document.getElementById('viewing-friend-text');
+  const backToMyBoardBtn = document.getElementById('back-to-my-board-btn');
 
-  accountBadge.textContent = accountName ? `👤 ${accountName}` : '⚠️ no account_name set';
+  let friends = [];
 
-  accountBadge.addEventListener('click', () => {
-    accountNameInput.value = accountName;
-    accountModal.classList.remove('hidden');
-    accountNameInput.focus();
-  });
-  accountClose.addEventListener('click', () => accountModal.classList.add('hidden'));
-  accountModal.addEventListener('click', (e) => { if (e.target === accountModal) accountModal.classList.add('hidden'); });
-
-  // Tracks in-flight saveDish() calls so we can stop the user from
-  // navigating away (which aborts the pending fetch) before a save lands.
+  // Tracks in-flight saveDish()/saveFriends() calls so we can stop the user
+  // from navigating away (which aborts the pending fetch) before a save lands.
   let pendingSaves = 0;
   function trackSave(promise) {
     pendingSaves++;
     return promise.finally(() => { pendingSaves--; });
   }
 
-  accountForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const newName = accountNameInput.value.trim();
-    if (!newName || newName === accountName) {
-      accountModal.classList.add('hidden');
+  accountBadge.textContent = isReadOnly ? `👀 ${accountName}'s dishes` : `👤 ${accountName}`;
+
+  function renderFriendsList() {
+    friendsListEl.innerHTML = '';
+    if (friends.length === 0) {
+      friendsListEl.innerHTML = '<div class="empty-list">No friends yet.</div>';
       return;
     }
-
-    if (pendingSaves > 0) {
-      const submitBtn = accountForm.querySelector('button[type="submit"]');
-      if (submitBtn) submitBtn.disabled = true;
-      accountNameInput.disabled = true;
-      // Wait for in-flight saves to finish so navigating away doesn't abort them.
-      while (pendingSaves > 0) {
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      }
-      if (submitBtn) submitBtn.disabled = false;
-      accountNameInput.disabled = false;
+    for (const friendName of friends) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'friend-row';
+      btn.textContent = friendName;
+      btn.addEventListener('click', () => {
+        const url = new URL(window.location.href);
+        url.searchParams.set('account_name', friendName);
+        window.location.href = url.toString();
+      });
+      friendsListEl.appendChild(btn);
     }
+  }
 
-    const url = new URL(window.location.href);
-    url.searchParams.set('account_name', newName);
-    window.location.href = url.toString();
+  accountBadge.addEventListener('click', () => {
+    renderFriendsList();
+    if (isReadOnly) {
+      viewingFriendBanner.classList.remove('hidden');
+      viewingFriendText.textContent = `You're viewing ${accountName}'s board.`;
+    } else {
+      viewingFriendBanner.classList.add('hidden');
+    }
+    accountModal.classList.remove('hidden');
   });
 
-  if (!accountName) {
-    loadingOverlay.classList.add('hidden');
-    accountBadge.title = 'Add ?account_name=yourname to the URL to see your dishes.';
-    dishListEl.innerHTML = '<div class="empty-list">Add <code>?account_name=yourname</code> to the URL to get started.</div>';
-    return;
+  backToMyBoardBtn.addEventListener('click', () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('account_name');
+    window.location.href = url.toString();
+  });
+  accountClose.addEventListener('click', () => accountModal.classList.add('hidden'));
+  accountModal.addEventListener('click', (e) => { if (e.target === accountModal) accountModal.classList.add('hidden'); });
+
+  addFriendForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = addFriendInput.value.trim();
+    if (!name || name === viewerName || friends.includes(name)) return;
+
+    const prevFriends = friends;
+    friends = [...friends, name];
+    renderFriendsList();
+    addFriendInput.value = '';
+
+    addFriendSubmit.disabled = true;
+    try {
+      await trackSave(saveFriends(viewerName, friends));
+    } catch (err) {
+      console.error(err);
+      friends = prevFriends;
+      renderFriendsList();
+      alert(`Couldn't add friend: ${err.message}`);
+    } finally {
+      addFriendSubmit.disabled = false;
+    }
+  });
+
+  logoutBtn.addEventListener('click', () => {
+    clearStoredAccountName();
+    window.location.href = window.location.pathname;
+  });
+
+  if (isReadOnly) {
+    cookBtn.style.display = 'none';
+    detailEditBtn.style.display = 'none';
+    detailDeleteBtn.style.display = 'none';
+    detailCookedCheckbox.disabled = true;
   }
 
   const board = new FloatingBoard(stageEl);
@@ -342,6 +498,13 @@ document.addEventListener('DOMContentLoaded', () => {
       dishListEl.innerHTML = `<div class="empty-list">Couldn't load your dishes. ${err.message}</div>`;
       loadingOverlay.classList.add('hidden');
       return;
+    }
+
+    try {
+      friends = await fetchFriends(viewerName);
+    } catch (err) {
+      console.error(err);
+      friends = [];
     }
 
     for (const dish of dishes) board.addDish(dish, openDetail);

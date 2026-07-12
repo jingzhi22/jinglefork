@@ -69,14 +69,14 @@ html, body {
 }
 #account-badge:active { transform: scale(0.96); }
 
-#account-form { display: flex; flex-direction: column; gap: 6px; }
-#account-form label {
+#login-form { display: flex; flex-direction: column; gap: 6px; }
+#login-form label {
   font-weight: 700;
   font-size: 13px;
   margin-top: 4px;
   color: var(--wood-dark);
 }
-#account-form input {
+#login-form input {
   font-family: var(--font-body);
   font-size: 14px;
   padding: 10px;
@@ -85,8 +85,8 @@ html, body {
   background: #fffdf6;
   color: var(--ink);
 }
-#account-form input:focus { outline: none; border-color: var(--accent); }
-#account-save-btn {
+#login-form input:focus { outline: none; border-color: var(--accent); }
+#login-btn {
   margin-top: 16px;
   font-family: var(--font-pixel);
   font-size: 12px;
@@ -98,7 +98,7 @@ html, body {
   cursor: pointer;
   box-shadow: 3px 3px 0 var(--shadow);
 }
-#account-save-btn:active { transform: translateY(2px); box-shadow: 1px 1px 0 var(--shadow); }
+#login-btn:active { transform: translateY(2px); box-shadow: 1px 1px 0 var(--shadow); }
 
 #list-toggle {
   pointer-events: auto;
@@ -326,6 +326,86 @@ html, body {
   color: var(--wood-dark);
 }
 
+#viewing-friend-banner.hidden {
+  display: none;
+}
+#viewing-friend-banner {
+  background: var(--parchment-dark);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+}
+#viewing-friend-banner p {
+  margin: 0 0 6px 0;
+  font-size: 14px;
+  color: var(--ink);
+}
+#viewing-friend-banner .text-link-btn { margin: 0; }
+.modal-box h3 {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--wood-dark);
+  margin: 0 0 8px 0;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+#friends-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 20px;
+}
+.friend-row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.friend-row:hover, .friend-row:active {
+  background: var(--parchment-dark);
+}
+#add-friend-form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+#add-friend-form input {
+  flex: 1;
+  font-family: var(--font-body);
+  font-size: 14px;
+  padding: 8px 10px;
+  border: 2px solid var(--parchment-dark);
+  border-radius: 8px;
+  background: #fffdf6;
+  color: var(--ink);
+}
+#add-friend-form input:focus { outline: none; border-color: var(--accent); }
+#add-friend-submit {
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  color: #fff;
+  background: var(--leaf);
+  border: 3px solid var(--leaf-dark);
+  border-radius: 8px;
+  padding: 0 14px;
+  cursor: pointer;
+}
+#add-friend-submit:active { transform: translateY(1px); }
+#logout-btn {
+  padding-top: 16px;
+  border-top: 2px solid var(--parchment-dark);
+  margin-bottom: 0;
+}
 #add-form { display: flex; flex-direction: column; gap: 6px; }
 #add-form label {
   font-weight: 700;
