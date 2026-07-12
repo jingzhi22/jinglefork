@@ -197,18 +197,15 @@ document.addEventListener('DOMContentLoaded', () => {
   const saveDishBtn = document.getElementById('save-dish-btn');
   const addPhotoInput = document.getElementById('dish-photo');
   const addIconPreview = document.getElementById('add-icon-preview');
-  const cookedBeforeField = document.getElementById('cooked-before-field');
-  const cookedBeforeInput = document.getElementById('dish-cooked-before');
 
   const detailModal = document.getElementById('detail-modal');
   const detailClose = document.getElementById('detail-close');
   const detailIcon = document.getElementById('detail-icon');
-  const detailPhotoInput = document.getElementById('detail-photo-input');
-  const detailPhotoBtn = document.getElementById('detail-photo-btn');
   const detailName = document.getElementById('detail-name');
   const detailRecipe = document.getElementById('detail-recipe');
   const detailEditBtn = document.getElementById('detail-edit-btn');
   const detailDeleteBtn = document.getElementById('detail-delete-btn');
+  const detailCookedCheckbox = document.getElementById('detail-cooked-checkbox');
 
   const addModalTitle = document.getElementById('add-modal-title');
 
@@ -285,6 +282,7 @@ document.addEventListener('DOMContentLoaded', () => {
     detailRecipe.textContent = dish.recipe && dish.recipe.trim()
       ? dish.recipe
       : 'No recipe written yet.';
+    detailCookedCheckbox.checked = !!dish.cooked_before;
     detailModal.classList.remove('hidden');
   }
 
@@ -303,13 +301,9 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('dish-name').value = dish.name;
       document.getElementById('dish-recipe').value = dish.recipe || '';
       if (dish.icon) addIconPreview.appendChild(makeDishIconEl({ name: '', icon: dish.icon }));
-      cookedBeforeField.classList.remove('hidden');
-      cookedBeforeInput.checked = !!dish.cooked_before;
     } else {
       addModalTitle.textContent = 'What do you want to cook?';
       saveDishBtn.textContent = 'Save Dish';
-      cookedBeforeField.classList.add('hidden');
-      cookedBeforeInput.checked = false;
     }
     addModal.classList.remove('hidden');
   }
@@ -396,11 +390,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const prevName = dish.name;
       const prevRecipe = dish.recipe;
       const prevIcon = dish.icon;
-      const prevCookedBefore = dish.cooked_before;
       dish.name = name;
       dish.recipe = recipe;
       dish.icon = addIconDataUrl;
-      dish.cooked_before = cookedBeforeInput.checked;
 
       detailIcon.innerHTML = '';
       detailIcon.appendChild(makeDishIconEl(dish));
@@ -420,7 +412,6 @@ document.addEventListener('DOMContentLoaded', () => {
         dish.name = prevName;
         dish.recipe = prevRecipe;
         dish.icon = prevIcon;
-        dish.cooked_before = prevCookedBefore;
         addStatus.textContent = `Couldn't save: ${err.message}`;
         addStatus.className = 'status-msg error';
       } finally {
@@ -452,6 +443,34 @@ document.addEventListener('DOMContentLoaded', () => {
   detailClose.addEventListener('click', closeDetail);
   detailModal.addEventListener('click', (e) => { if (e.target === detailModal) closeDetail(); });
 
+  detailCookedCheckbox.addEventListener('change', async () => {
+    if (!detailDish) return;
+    const dish = detailDish;
+    const prevCookedBefore = dish.cooked_before;
+    dish.cooked_before = detailCookedCheckbox.checked;
+
+    detailIcon.innerHTML = '';
+    detailIcon.appendChild(makeDishIconEl(dish));
+    board.updateDishIcon(dish);
+    renderList();
+
+    detailCookedCheckbox.disabled = true;
+    try {
+      await trackSave(saveDish(accountName, dish));
+    } catch (err) {
+      console.error(err);
+      dish.cooked_before = prevCookedBefore;
+      detailCookedCheckbox.checked = prevCookedBefore;
+      detailIcon.innerHTML = '';
+      detailIcon.appendChild(makeDishIconEl(dish));
+      board.updateDishIcon(dish);
+      renderList();
+      alert(`Couldn't save: ${err.message}`);
+    } finally {
+      detailCookedCheckbox.disabled = false;
+    }
+  });
+
   detailEditBtn.addEventListener('click', () => {
     if (!detailDish) return;
     closeDetail();
@@ -475,31 +494,6 @@ document.addEventListener('DOMContentLoaded', () => {
       alert(`Couldn't delete: ${err.message}`);
     } finally {
       detailDeleteBtn.disabled = false;
-    }
-  });
-
-  detailPhotoBtn.addEventListener('click', () => detailPhotoInput.click());
-  detailPhotoInput.addEventListener('change', async () => {
-    const file = detailPhotoInput.files && detailPhotoInput.files[0];
-    if (!file || !detailDish) return;
-    detailPhotoBtn.disabled = true;
-    const prevLabel = detailPhotoBtn.textContent;
-    detailPhotoBtn.textContent = 'Saving photo…';
-    try {
-      const iconDataUrl = await fileToDishIcon(file);
-      detailDish.icon = iconDataUrl;
-      detailIcon.innerHTML = '';
-      detailIcon.appendChild(makeDishIconEl(detailDish));
-      board.updateDishIcon(detailDish);
-      renderList();
-      await trackSave(saveDish(accountName, detailDish));
-    } catch (err) {
-      console.error(err);
-      alert(`Couldn't save that photo: ${err.message}`);
-    } finally {
-      detailPhotoInput.value = '';
-      detailPhotoBtn.disabled = false;
-      detailPhotoBtn.textContent = prevLabel;
     }
   });
 

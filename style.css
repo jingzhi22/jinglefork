@@ -159,9 +159,6 @@ html, body {
 .dish-icon-uncooked {
   filter: grayscale(1);
 }
-#cooked-before-field.hidden {
-  display: none;
-}
 .float-icon .dish-icon {
   width: 48px;
   height: 48px;
@@ -396,6 +393,28 @@ html, body {
   text-decoration: underline;
   cursor: pointer;
   padding: 4px;
+}
+.cooked-checklist {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 4px 0 16px;
+  padding: 12px;
+  border: 2px solid var(--accent-dark);
+  border-radius: 10px;
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 17px;
+  color: var(--accent-dark);
+  cursor: pointer;
+  user-select: none;
+}
+.cooked-checklist input[type="checkbox"] {
+  width: 26px;
+  height: 26px;
+  accent-color: var(--accent-dark);
+  cursor: pointer;
 }
 .detail-actions {
   display: flex;

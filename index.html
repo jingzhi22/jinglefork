@@ -54,13 +54,6 @@
         <label for="dish-recipe">Recipe <span class="optional">(optional)</span></label>
         <textarea id="dish-recipe" name="recipe" rows="6" maxlength="4000" placeholder="Ingredients, steps, notes..."></textarea>
 
-        <div id="cooked-before-field" class="hidden">
-          <label for="dish-cooked-before">
-            <input id="dish-cooked-before" name="cooked_before" type="checkbox" />
-            Cooked this before
-          </label>
-        </div>
-
         <button type="submit" id="save-dish-btn">Save Dish</button>
         <p id="add-status" class="status-msg"></p>
       </form>
@@ -85,11 +78,13 @@
     <div class="modal-box">
       <button class="modal-close" id="detail-close" aria-label="Close">✕</button>
       <div id="detail-icon"></div>
-      <button type="button" id="detail-photo-btn" class="text-link-btn">Change photo</button>
-      <input id="detail-photo-input" type="file" accept="image/*" class="visually-hidden" />
 
       <h2 id="detail-name"></h2>
       <pre id="detail-recipe"></pre>
+      <label id="detail-cooked-field" class="cooked-checklist">
+        <input type="checkbox" id="detail-cooked-checkbox" />
+        <span>I've made this before!</span>
+      </label>
       <div class="detail-actions">
         <button type="button" id="detail-edit-btn" class="text-link-btn">Edit</button>
         <button type="button" id="detail-delete-btn" class="text-link-btn danger">Delete</button>
