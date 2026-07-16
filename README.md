@@ -82,6 +82,23 @@ They can add this to their phone's home screen (Share → Add to Home
 Screen on iOS, or the browser menu on Android) so it opens like a normal
 app. Each distinct `account_name` sees only its own dishes.
 
+## Local development
+
+When the app is opened from `localhost`/`127.0.0.1`, it reads and writes
+`mock_data/dishes.csv` and `mock_data/accounts.csv` instead of the real S3
+bucket, so local testing never touches production data.
+
+`npx serve` (or any static-only server) can't handle the PUT requests the
+app uses to save, so use the bundled dev server instead:
+
+```
+node scripts/dev-server.js
+```
+
+Then open `http://localhost:8000/`. Saves/deletes made locally are written
+straight to the `mock_data/*.csv` files, the same way the deployed app
+writes to S3.
+
 ## Notes & limitations
 
 - **No locking.** If two people (or two tabs) save a dish at nearly the

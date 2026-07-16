@@ -12,6 +12,14 @@ const CSV_URL = 'https://jinglefork.s3.ap-southeast-1.amazonaws.com/dishes.csv';
 const ACCOUNTS_CSV_URL = 'https://jinglefork.s3.ap-southeast-1.amazonaws.com/accounts.csv';
 // ---------------------------------------------------------------------
 
+// When running the app off localhost (e.g. `python -m http.server`), read
+// from the bundled mock_data CSVs instead of the real S3 bucket, and skip
+// writes (there's no backend to persist them to) so local dev never touches
+// production data.
+const IS_LOCALHOST = ['localhost', '127.0.0.1', ''].includes(window.location.hostname);
+const MOCK_CSV_URL = 'mock_data/dishes.csv';
+const MOCK_ACCOUNTS_CSV_URL = 'mock_data/accounts.csv';
+
 const CSV_HEADERS = ['account_name', 'dish_id', 'name', 'recipe', 'created_at', 'icon', 'cooked_before'];
 const ACCOUNTS_CSV_HEADERS = ['account_name', 'friends_list'];
 
@@ -121,6 +129,13 @@ function rowsToDishes(rows, accountName) {
 }
 
 async function fetchAllRows() {
+  if (IS_LOCALHOST) {
+    const res = await fetch(MOCK_CSV_URL + '?t=' + Date.now(), { cache: 'no-store' });
+    if (res.status === 404) return [CSV_HEADERS];
+    if (!res.ok) throw new Error(`Failed to fetch mock dishes (${res.status})`);
+    const rows = parseCSV(await res.text());
+    return rows.length > 0 ? rows : [CSV_HEADERS];
+  }
   const res = await fetch(CSV_URL + '?t=' + Date.now(), { cache: 'no-store' });
   if (res.status === 404) return [CSV_HEADERS];
   if (!res.ok) throw new Error(`Failed to fetch dishes (${res.status})`);
@@ -155,6 +170,13 @@ function rowsToFriends(rows, accountName) {
 }
 
 async function fetchAllAccountRows() {
+  if (IS_LOCALHOST) {
+    const res = await fetch(MOCK_ACCOUNTS_CSV_URL + '?t=' + Date.now(), { cache: 'no-store' });
+    if (res.status === 404) return [ACCOUNTS_CSV_HEADERS];
+    if (!res.ok) throw new Error(`Failed to fetch mock accounts (${res.status})`);
+    const rows = parseCSV(await res.text());
+    return rows.length > 0 ? rows : [ACCOUNTS_CSV_HEADERS];
+  }
   const res = await fetch(ACCOUNTS_CSV_URL + '?t=' + Date.now(), { cache: 'no-store' });
   if (res.status === 404) return [ACCOUNTS_CSV_HEADERS];
   if (!res.ok) throw new Error(`Failed to fetch accounts (${res.status})`);
@@ -194,7 +216,7 @@ async function saveFriends(accountName, friends) {
 
   const body = stringifyCSV(rows);
 
-  const res = await fetch(ACCOUNTS_CSV_URL, {
+  const res = await fetch(IS_LOCALHOST ? MOCK_ACCOUNTS_CSV_URL : ACCOUNTS_CSV_URL, {
     method: 'PUT',
     headers: { 'Content-Type': 'text/csv' },
     body,
@@ -234,7 +256,7 @@ async function saveDish(accountName, dish) {
 
   const body = stringifyCSV(rows);
 
-  const res = await fetch(CSV_URL, {
+  const res = await fetch(IS_LOCALHOST ? MOCK_CSV_URL : CSV_URL, {
     method: 'PUT',
     headers: { 'Content-Type': 'text/csv' },
     body,
@@ -256,7 +278,7 @@ async function deleteDish(accountName, dishId) {
 
   const body = stringifyCSV(newRows);
 
-  const res = await fetch(CSV_URL, {
+  const res = await fetch(IS_LOCALHOST ? MOCK_CSV_URL : CSV_URL, {
     method: 'PUT',
     headers: { 'Content-Type': 'text/csv' },
     body,
